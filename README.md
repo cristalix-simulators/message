@@ -1,93 +1,464 @@
-# message
+# Message
 
+Small client mod + Bukkit plugin messaging library for Cristalix/DiamondPaper `1.12` custom payload channels.
 
+The project publishes two artifacts:
 
-## Getting started
+- `dev.matswuuu.message:mod:1.0.0-SNAPSHOT` for the client mod side.
+- `dev.matswuuu.message:plugin:1.0.0-SNAPSHOT` for the server plugin side.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+Default payload format is JSON:
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+- Mod side uses Gson.
+- Plugin side uses Jackson 3.
+- `org.bukkit.inventory.ItemStack` is supported from plugin to mod through `ItemStackJsonSerializer` when you register it in the plugin `ObjectMapper`.
 
-## Add your files
+## Gradle Setup
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+Use the Cristalix repository and add the artifact that matches the side you are building.
 
+```kotlin
+repositories {
+    mavenCentral()
+    maven("https://repo.c7x.dev/repository/maven-public")
+}
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/Cristalix/butowka/matswuuu/message.git
-git branch -M main
-git push -uf origin main
+
+For a client mod:
+
+```kotlin
+dependencies {
+    implementation("dev.matswuuu.message:mod:1.0.0-SNAPSHOT")
+}
 ```
 
-## Integrate with your tools
+For a Bukkit plugin:
 
-* [Set up project integrations](https://gitlab.com/Cristalix/butowka/matswuuu/message/-/settings/integrations)
+```kotlin
+dependencies {
+    implementation("dev.matswuuu.message:plugin:1.0.0-SNAPSHOT")
+}
+```
 
-## Collaborate with your team
+If the library is not provided by your runtime, package it with your mod/plugin artifact.
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+## Channels And Payloads
 
-## Test and Deploy
+Use the same channel names and DTO classes on both sides. Keep DTOs compatible with Java 8 if the client mod also uses them.
 
-Use the built-in continuous integration in GitLab.
+```java
+public class ProfileRequest {
+    public String playerName;
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+    public ProfileRequest() {
+    }
 
-***
+    public ProfileRequest(String playerName) {
+        this.playerName = playerName;
+    }
+}
 
-# Editing this README
+public class ProfileResponse {
+    public String displayName;
+    public int level;
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+    public ProfileResponse() {
+    }
 
-## Suggestions for a good README
+    public ProfileResponse(String displayName, int level) {
+        this.displayName = displayName;
+        this.level = level;
+    }
+}
+```
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+Recommended channel style:
 
-## Name
-Choose a self-explaining name for your project.
+```java
+public final class Channels {
+    public static final String PROFILE_REQUEST = "example:profile_request";
+    public static final String PROFILE_RESPONSE = "example:profile_response";
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+    private Channels() {
+    }
+}
+```
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+## Mod Usage
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+Access the singleton service with `MessageService.get()`.
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+### Send JSON To Plugin
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+```java
+MessageService.get().sendJson(
+        Channels.PROFILE_REQUEST,
+        new ProfileRequest("matswuuu")
+);
+```
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+### Listen For Plugin Messages
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+```java
+MessageService.registerListener(
+        ProfileResponse.class,
+        Channels.PROFILE_RESPONSE,
+        response -> {
+            System.out.println("Display name: " + response.displayName);
+            System.out.println("Level: " + response.level);
+        }
+);
+```
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+### Send And Await Response
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+`sendAndAwait` sends one request and completes when a payload arrives on the response channel. The default timeout is `5` seconds.
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+```java
+MessageService.get()
+        .sendAndAwait(
+                Channels.PROFILE_REQUEST,
+                new ProfileRequest("matswuuu"),
+                Channels.PROFILE_RESPONSE,
+                ProfileResponse.class
+        )
+        .thenAccept(response -> System.out.println(response.displayName))
+        .exceptionally(throwable -> {
+            throwable.printStackTrace();
+            return null;
+        });
+```
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+You can pass a custom timeout:
 
-## License
-For open source projects, say how it is licensed.
+```java
+MessageService.get().sendAndAwait(
+        Channels.PROFILE_REQUEST,
+        new ProfileRequest("matswuuu"),
+        Channels.PROFILE_RESPONSE,
+        ProfileResponse.class,
+        10,
+        TimeUnit.SECONDS
+);
+```
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+### Receive `ItemStack` From Plugin
+
+The mod side already registers a Gson deserializer for `dev.xdark.clientapi.item.ItemStack`. If the plugin sends a Bukkit `ItemStack` through JSON using `ItemStackJsonSerializer`, the mod can receive it as a client API `ItemStack` field.
+
+```java
+public class RewardPayload {
+    public dev.xdark.clientapi.item.ItemStack item;
+
+    public RewardPayload() {
+    }
+}
+
+MessageService.registerListener(
+        RewardPayload.class,
+        "example:reward",
+        reward -> {
+            dev.xdark.clientapi.item.ItemStack item = reward.item;
+        }
+);
+```
+
+### Raw Mod Events
+
+If you need to pass an already prepared buffer inside the mod, use `sendToMod`:
+
+```java
+ByteBuf buffer = Unpooled.buffer();
+// write data into buffer
+MessageService.get().sendToMod("example:internal", buffer);
+```
+
+## Plugin Usage
+
+Create one `MessageServiceImpl` during plugin startup and reuse it. The constructor requires:
+
+- Your Bukkit `Plugin` instance.
+- Available `MessageSerializer` instances.
+- Available `MessageDeserializer` instances.
+- Initial `PayloadListener` instances.
+
+### Basic Service Setup
+
+```java
+public final class ExamplePlugin extends JavaPlugin {
+    private MessageService messageService;
+
+    @Override
+    public void onEnable() {
+        ObjectMapper objectMapper = createObjectMapper();
+
+        Set<MessageSerializer> serializers = new HashSet<>();
+        serializers.add(new JsonMessageSerializer(objectMapper));
+
+        Set<MessageDeserializer> deserializers = new HashSet<>();
+        deserializers.add(new JsonMessageDeserializer(objectMapper));
+
+        messageService = new MessageServiceImpl(
+                this,
+                serializers,
+                deserializers,
+                Collections.emptySet()
+        );
+
+        registerMessages();
+    }
+
+    private ObjectMapper createObjectMapper() {
+        return new ObjectMapper();
+    }
+
+    private void registerMessages() {
+        messageService.registerListener(
+                Channels.PROFILE_REQUEST,
+                ProfileRequest.class,
+                (player, request) -> {
+                    ProfileResponse response = new ProfileResponse(player.getName(), 42);
+                    messageService.send(player, Channels.PROFILE_RESPONSE, response);
+                }
+        );
+    }
+}
+```
+
+`registerListener` automatically registers the incoming Bukkit plugin channel for that listener.
+
+### Send Message To One Player
+
+```java
+messageService.send(
+        player,
+        Channels.PROFILE_RESPONSE,
+        new ProfileResponse(player.getName(), 42)
+);
+```
+
+### Send Message To Multiple Players
+
+```java
+messageService.send(
+        Bukkit.getOnlinePlayers(),
+        "example:broadcast",
+        new BroadcastPayload("Server restart in 5 minutes")
+);
+```
+
+### Listen With A Dedicated Listener Class
+
+```java
+public final class ProfileRequestListener implements PayloadListener<ProfileRequest> {
+    private final MessageService messageService;
+
+    public ProfileRequestListener(MessageService messageService) {
+        this.messageService = messageService;
+    }
+
+    @Override
+    public String getChannel() {
+        return Channels.PROFILE_REQUEST;
+    }
+
+    @Override
+    public void onMessage(Player player, ProfileRequest payload) {
+        messageService.send(
+                player,
+                Channels.PROFILE_RESPONSE,
+                new ProfileResponse(player.getName(), 42)
+        );
+    }
+}
+```
+
+Register it:
+
+```java
+messageService.registerListener(new ProfileRequestListener(messageService));
+```
+
+For anonymous or lambda listeners, prefer the overload that accepts `channel`, `payloadType`, and `BiConsumer`. The generic `PayloadListener#getPayloadType()` default method only works when it can read the concrete generic type from the listener class.
+
+### Batch Several Messages
+
+`batch` collects messages for one player and sends them through the batch channel. The mod side unpacks `mtsw:batch` automatically.
+
+```java
+messageService.batch(player, () -> {
+    messageService.send(player, "example:first", new FirstPayload());
+    messageService.send(player, "example:second", new SecondPayload());
+    messageService.send(player, "example:third", new ThirdPayload());
+});
+```
+
+If only one message is sent inside the batch, it is sent as a normal single payload. Large batches are split to stay under the custom payload size limit.
+
+If you change the batch channel on one side, change it on both sides:
+
+```java
+messageService.setBatchChannel("example:batch");
+MessageService.get().setBatchChannel("example:batch");
+```
+
+### Send `ItemStack` To Mod
+
+Register `ItemStackJsonSerializer` in the plugin Jackson `ObjectMapper` before creating `JsonMessageSerializer`.
+
+```java
+private ObjectMapper createObjectMapper() {
+    SimpleModule module = new SimpleModule();
+    module.addSerializer(ItemStack.class, new ItemStackJsonSerializer());
+
+    ObjectMapper objectMapper = new ObjectMapper();
+    objectMapper.registerModule(module);
+    return objectMapper;
+}
+```
+
+Imports:
+
+```java
+import dev.matswuuu.message.serializer.json.ItemStackJsonSerializer;
+import org.bukkit.inventory.ItemStack;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.module.SimpleModule;
+```
+
+Payload example:
+
+```java
+public class RewardPayload {
+    public ItemStack item;
+
+    public RewardPayload() {
+    }
+
+    public RewardPayload(ItemStack item) {
+        this.item = item;
+    }
+}
+```
+
+Send it:
+
+```java
+ItemStack reward = new ItemStack(Material.DIAMOND);
+messageService.send(player, "example:reward", new RewardPayload(reward));
+```
+
+The serializer writes the Bukkit item as Minecraft `PacketDataSerializer` bytes encoded as a JSON binary value. The mod `JsonUtils` decodes that value into `dev.xdark.clientapi.item.ItemStack`.
+
+## Deferred Messages Until Mod Load
+
+`DeferredMessageHandler` can delay outgoing plugin messages until the client reports that required mods are loaded.
+
+Create and register the handler:
+
+```java
+DeferredMessageHandler deferredMessages = new DeferredMessageHandler(
+        this,
+        "example:mod_loaded"
+);
+
+deferredMessages.addQueueInfo(new QueueInfo(
+        "example:",
+        Collections.singleton("example-mod"),
+        QueueInfo.Action.WAIT
+));
+
+Bukkit.getPluginManager().registerEvents(deferredMessages, this);
+```
+
+Behavior:
+
+- `namespace` matches outgoing channels with `channel.startsWith(namespace)`.
+- `mods` is the set of mod names that must be reported as loaded.
+- `WAIT` queues matching packets until all required mods are loaded.
+- `PASS` does not queue matching packets; with the current implementation those packets are not forwarded while the required mods are still unloaded.
+- Queues are created on player join and removed on quit.
+- If too many packets are queued for one player, the player is kicked.
+
+When a mod reports loaded on the configured load channel, the handler calls `ModLoadedEvent` and flushes queued packets for that player.
+
+## Custom Serializers
+
+Plugin side serializers implement `MessageSerializer`:
+
+```java
+public final class RawBufferSerializer implements MessageSerializer {
+    @Override
+    public boolean canSerialize(Object object) {
+        return object instanceof ByteBuf;
+    }
+
+    @Override
+    public ByteBuf serialize(Object object) {
+        return ((ByteBuf) object).copy();
+    }
+}
+```
+
+Plugin side deserializers implement `MessageDeserializer`:
+
+```java
+public final class RawBufferDeserializer implements MessageDeserializer {
+    @Override
+    public boolean canDeserialize(Class<?> type) {
+        return type == ByteBuf.class;
+    }
+
+    @Override
+    public <T> T deserialize(ByteBuf buffer, Class<T> type) {
+        return type.cast(buffer.copy());
+    }
+}
+```
+
+Register them in the sets passed to `MessageServiceImpl`. To force a specific serializer or deserializer for one call/listener:
+
+```java
+messageService.send(player, "example:raw", buffer, RawBufferSerializer.class);
+```
+
+```java
+public final class RawListener implements PayloadListener<ByteBuf> {
+    @Override
+    public Class<ByteBuf> getPayloadType() {
+        return ByteBuf.class;
+    }
+
+    @Override
+    public Class<? extends MessageDeserializer> getDeserializerClass() {
+        return RawBufferDeserializer.class;
+    }
+
+    @Override
+    public String getChannel() {
+        return "example:raw";
+    }
+
+    @Override
+    public void onMessage(Player player, ByteBuf payload) {
+        // handle payload
+    }
+}
+```
+
+By default `MessageServiceImpl` uses `JsonMessageSerializer` and `JsonMessageDeserializer`. You can change defaults after construction:
+
+```java
+messageService.setDefaultSerializer(JsonMessageSerializer.class);
+messageService.setDefaultDeserializer(JsonMessageDeserializer.class);
+```
+
+## Practical Notes
+
+- Keep channel constants shared between mod and plugin.
+- Keep shared DTOs simple: public no-args constructor plus public fields works with both Gson and Jackson.
+- The mod artifact targets Java 8; shared DTOs used by the mod should not require newer Java features.
+- Register mod listeners before expecting plugin responses.
+- Plugin incoming channels are registered when you call `messageService.registerListener`.
+- The default batch channel is `mtsw:batch` on both sides.
+- `ItemStackJsonSerializer` is only a plugin-side serializer for Bukkit `ItemStack`; the matching mod-side deserialization is already configured in `JsonUtils`.
