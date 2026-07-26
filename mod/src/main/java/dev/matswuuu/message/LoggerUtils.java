@@ -8,10 +8,7 @@ import dev.xdark.clientapi.network.NetworkPlayerInfo;
 import gg.cristalix.enginex.Enginex;
 import lombok.experimental.UtilityClass;
 
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 
 @UtilityClass
 public class LoggerUtils {
@@ -45,7 +42,7 @@ public class LoggerUtils {
     }
 
     private void print(String format, Object... args) {
-        List<Object> listArgs = Arrays.asList(args);
+        List<Object> listArgs = new ArrayList<>(Arrays.asList(args));
 
         if (!listArgs.isEmpty()) {
             int lastIndex = listArgs.size() - 1;

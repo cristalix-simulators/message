@@ -17,6 +17,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -51,6 +52,15 @@ public class MessageServiceImpl implements MessageService {
         for (PayloadListener<?> listener : listeners) {
             registerListener(listener);
         }
+    }
+
+    public MessageServiceImpl(Plugin plugin, ObjectMapper objectMapper) {
+        this(
+                plugin,
+                Set.of(new JsonMessageSerializer(objectMapper)),
+                Set.of(new JsonMessageDeserializer(objectMapper)),
+                Collections.emptySet()
+        );
     }
 
     private byte[] serialize(Object value, MessageSerializer serializer) {
