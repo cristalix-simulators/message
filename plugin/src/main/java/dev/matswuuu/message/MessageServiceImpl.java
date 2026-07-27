@@ -288,16 +288,22 @@ public class MessageServiceImpl implements MessageService {
     }
 
     @Override
-    public <T> @NotNull T parseMessage(@NotNull ByteBuf buffer,
+    public <T> @Nullable T parseMessage(@NotNull ByteBuf buffer,
                                        @NotNull Class<T> type) throws MessageDeserializationException {
+        if (type == Void.class) {
+            return null;
+        }
         MessageDeserializer deserializer = getDeserializer(type);
         return deserializer.deserialize(buffer, type);
     }
 
     @Override
-    public <T> @NotNull T parseMessage(@NotNull ByteBuf buffer,
+    public <T> @Nullable T parseMessage(@NotNull ByteBuf buffer,
                                        @NotNull Class<? extends MessageDeserializer> deserializerClass,
                                        @NotNull Class<T> type) throws MessageDeserializationException {
+        if (type == Void.class) {
+            return null;
+        }
         MessageDeserializer deserializer = getTargetDeserializer(deserializerClass);
         return deserializer.deserialize(buffer, type);
     }

@@ -38,11 +38,11 @@ public interface MessageService {
     void batch(@NotNull Player player,
                @NotNull Runnable callback);
 
-    @NotNull
+    @Nullable
     <T> T parseMessage(@NotNull ByteBuf buffer,
                        @NotNull Class<T> type) throws MessageDeserializationException;
 
-    @NotNull
+    @Nullable
     <T> T parseMessage(@NotNull ByteBuf buffer,
                        @NotNull Class<? extends MessageDeserializer> targetSerializer,
                        @NotNull Class<T> type) throws MessageDeserializationException;

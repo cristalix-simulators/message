@@ -29,6 +29,6 @@ public interface PayloadListener<T>  {
     @NotNull
     String getChannel();
 
-    void onMessage(@NotNull Player player, @NotNull T payload);
+    void onMessage(@NotNull Player player, T payload);
 
 }
