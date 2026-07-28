@@ -211,6 +211,13 @@ public class MessageService {
         return future;
     }
 
+    public void sendToMod(String channel, Object value) {
+        byte[] bytes = serialize(value);
+        ByteBuf buffer = Unpooled.buffer(bytes.length);
+        buffer.writeBytes(bytes);
+        Enginex.getClientConnection().sendPayload(channel, buffer);
+    }
+
     public void sendToMod(String channel, ByteBuf buffer) {
         LoggerUtils.debug("Sending to mod (channel '%s') data '%s'", channel, buffer.toString());
 
