@@ -49,6 +49,10 @@ public interface MessageService {
 
     <T> void registerListener(PayloadListener<T> listener);
 
+    <T> void unregisterListener(PayloadListener<T> listener);
+
+    void unregisterAllListeners();
+
     default <T> void registerListener(String channel,
                                      Class<T> payloadType,
                                       BiConsumer<Player, T> consumer) {
