@@ -9,7 +9,6 @@ cache:
     files:
       - gradle/wrapper/gradle-wrapper.properties
       - build.gradle.kts
-      - settings.gradle.kts
     prefix: "$CI_COMMIT_REF_NAME"
   paths:
     - .gradle/wrapper
