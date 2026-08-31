@@ -295,8 +295,14 @@ public class MessageServiceImpl implements MessageService {
         if (type == Void.class) {
             return null;
         }
-        MessageDeserializer deserializer = getDeserializer(type);
-        return deserializer.deserialize(buffer, type);
+        try {
+            MessageDeserializer deserializer = getDeserializer(type);
+            return deserializer.deserialize(buffer, type);
+        } catch (MessageDeserializationException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new MessageDeserializationException(e);
+        }
     }
 
     @Override
