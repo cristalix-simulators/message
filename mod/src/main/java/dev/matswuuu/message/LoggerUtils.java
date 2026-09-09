@@ -23,6 +23,7 @@ public class LoggerUtils {
         Enginex.registerEvent(ChatSend.class, event -> {
             if (event.getMessage().equals("/disable-debug")) {
                 DISABLED = !DISABLED;
+                Enginex.sendChatMessage("§7Debug state: " + (DISABLED ? "§cDISABLED" : "§aENABLED"));
                 event.setCancelled(true);
             }
         });
