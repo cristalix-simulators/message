@@ -10,6 +10,7 @@ import io.netty.channel.ChannelDuplexHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelPipeline;
 import io.netty.channel.ChannelPromise;
+import lombok.Getter;
 import net.minecraft.server.v1_12_R1.MinecraftServer;
 import net.minecraft.server.v1_12_R1.PacketPlayOutCustomPayload;
 import net.minecraft.server.v1_12_R1.PlayerConnection;
@@ -30,6 +31,7 @@ import java.util.UUID;
 
 public class DeferredMessageHandler implements Listener {
 
+    @Getter
     private final Set<QueueInfo> queueInfos = new HashSet<>();
     private final Multimap<UUID, MessageQueue> playerQueues = HashMultimap.create();
 
