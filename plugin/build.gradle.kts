@@ -16,4 +16,5 @@ dependencies {
     compileOnly("com.google.code.gson:gson:2.13.2")
     compileOnly("org.apache.commons:commons-lang3:3.20.0")
     compileOnly("gg.cristalix:diamondpaper:1.4.7")
+    compileOnly("ru.cristalix.core:bukkit-api:1.15.16")
 }

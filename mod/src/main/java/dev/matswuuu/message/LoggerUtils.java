@@ -3,21 +3,31 @@ package dev.matswuuu.message;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.properties.PropertyMap;
+import dev.xdark.clientapi.chat.Chat;
 import dev.xdark.clientapi.entity.EntityPlayerSP;
+import dev.xdark.clientapi.event.chat.ChatSend;
 import dev.xdark.clientapi.network.NetworkPlayerInfo;
 import gg.cristalix.enginex.Enginex;
 import lombok.experimental.UtilityClass;
 
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 
 @UtilityClass
 public class LoggerUtils {
 
     private final Collection<String> DEV = Arrays.asList("DEVELOPER", "ADMIN");
     public boolean VERBOSE_DEBUG;
+    private boolean DISABLED;
+
+    static {
+        Enginex.registerEvent(ChatSend.class, event -> {
+            if (event.getMessage().equals("/disable-debug")) {
+                DISABLED = !DISABLED;
+                Enginex.sendChatMessage("§7Debug state: " + (DISABLED ? "§cDISABLED" : "§aENABLED"));
+                event.setCancelled(true);
+            }
+        });
+    }
 
     private boolean isDev() {
         EntityPlayerSP player = Enginex.getPlayer();
@@ -45,7 +55,8 @@ public class LoggerUtils {
     }
 
     private void print(String format, Object... args) {
-        List<Object> listArgs = Arrays.asList(args);
+        if (DISABLED) return;
+        List<Object> listArgs = new ArrayList<>(Arrays.asList(args));
 
         if (!listArgs.isEmpty()) {
             int lastIndex = listArgs.size() - 1;

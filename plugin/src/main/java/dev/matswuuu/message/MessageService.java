@@ -38,16 +38,20 @@ public interface MessageService {
     void batch(@NotNull Player player,
                @NotNull Runnable callback);
 
-    @NotNull
+    @Nullable
     <T> T parseMessage(@NotNull ByteBuf buffer,
                        @NotNull Class<T> type) throws MessageDeserializationException;
 
-    @NotNull
+    @Nullable
     <T> T parseMessage(@NotNull ByteBuf buffer,
                        @NotNull Class<? extends MessageDeserializer> targetSerializer,
                        @NotNull Class<T> type) throws MessageDeserializationException;
 
     <T> void registerListener(PayloadListener<T> listener);
+
+    <T> void unregisterListener(PayloadListener<T> listener);
+
+    void unregisterAllListeners();
 
     default <T> void registerListener(String channel,
                                      Class<T> payloadType,

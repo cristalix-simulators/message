@@ -15,8 +15,10 @@ import org.bukkit.Bukkit;
 import org.bukkit.craftbukkit.v1_12_R1.entity.CraftPlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.messaging.PluginMessageListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -31,6 +33,7 @@ public class MessageServiceImpl implements MessageService {
     private final Plugin plugin;
     private final Set<MessageSerializer> serializers;
     private final Set<MessageDeserializer> deserializers;
+    private final Map<PayloadListener<?>, PluginMessageListener> registeredListeners = new IdentityHashMap<>();
     private final ThreadLocal<Batch> activeBatch = new ThreadLocal<>();
     private MessageSerializer defaultSerializer;
     private MessageDeserializer defaultDeserializer;
@@ -51,6 +54,15 @@ public class MessageServiceImpl implements MessageService {
         for (PayloadListener<?> listener : listeners) {
             registerListener(listener);
         }
+    }
+
+    public MessageServiceImpl(Plugin plugin, ObjectMapper objectMapper) {
+        this(
+                plugin,
+                Set.of(new JsonMessageSerializer(objectMapper)),
+                Set.of(new JsonMessageDeserializer(objectMapper)),
+                Collections.emptySet()
+        );
     }
 
     private byte[] serialize(Object value, MessageSerializer serializer) {
@@ -278,16 +290,28 @@ public class MessageServiceImpl implements MessageService {
     }
 
     @Override
-    public <T> @NotNull T parseMessage(@NotNull ByteBuf buffer,
+    public <T> @Nullable T parseMessage(@NotNull ByteBuf buffer,
                                        @NotNull Class<T> type) throws MessageDeserializationException {
-        MessageDeserializer deserializer = getDeserializer(type);
-        return deserializer.deserialize(buffer, type);
+        if (type == Void.class) {
+            return null;
+        }
+        try {
+            MessageDeserializer deserializer = getDeserializer(type);
+            return deserializer.deserialize(buffer, type);
+        } catch (MessageDeserializationException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new MessageDeserializationException(e);
+        }
     }
 
     @Override
-    public <T> @NotNull T parseMessage(@NotNull ByteBuf buffer,
+    public <T> @Nullable T parseMessage(@NotNull ByteBuf buffer,
                                        @NotNull Class<? extends MessageDeserializer> deserializerClass,
                                        @NotNull Class<T> type) throws MessageDeserializationException {
+        if (type == Void.class) {
+            return null;
+        }
         MessageDeserializer deserializer = getTargetDeserializer(deserializerClass);
         return deserializer.deserialize(buffer, type);
     }
@@ -298,7 +322,7 @@ public class MessageServiceImpl implements MessageService {
         Class<T> type = listener.getPayloadType();
         Class<? extends MessageDeserializer> targetDeserializer = listener.getDeserializerClass();
 
-        Bukkit.getMessenger().registerIncomingPluginChannel(plugin, channel, (_, player, data) -> {
+        PluginMessageListener pluginMessageListener = (_, player, data) -> {
             T message;
 
             try {
@@ -321,7 +345,31 @@ public class MessageServiceImpl implements MessageService {
             } catch (Throwable e) {
                 log.error("Unexpected exception occurred invoking message listener {}", listener.getClass(), e);
             }
-        });
+        };
+
+        if (registeredListeners.putIfAbsent(listener, pluginMessageListener) != null) {
+            return;
+        }
+
+        Bukkit.getMessenger().registerIncomingPluginChannel(plugin, channel, pluginMessageListener);
+    }
+
+    @Override
+    public <T> void unregisterListener(PayloadListener<T> listener) {
+        PluginMessageListener pluginMessageListener = registeredListeners.remove(listener);
+        if (pluginMessageListener == null) {
+            return;
+        }
+
+        Bukkit.getMessenger().unregisterIncomingPluginChannel(plugin, listener.getChannel(), pluginMessageListener);
+    }
+
+    @Override
+    public void unregisterAllListeners() {
+        registeredListeners.forEach((listener, pluginMessageListener) ->
+                Bukkit.getMessenger().unregisterIncomingPluginChannel(plugin, listener.getChannel(), pluginMessageListener)
+        );
+        registeredListeners.clear();
     }
 
     private record Batch(UUID playerId, List<BatchedPayload> payloads) {
